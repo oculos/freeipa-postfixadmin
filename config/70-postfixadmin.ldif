@@ -47,6 +47,12 @@ attributetypes: ( 1.3.6.1.4.1.60062.2.11 NAME 'postfixPasswordChanged'
   SYNTAX 1.3.6.1.4.1.1466.115.121.1.24
   SINGLE-VALUE )
 -
+attributetypes: ( 1.3.6.1.4.1.60062.2.12 NAME 'postfixSenderAddress'
+  DESC 'Extra address (or @domain) a mailbox may use as sender when authenticated'
+  EQUALITY caseIgnoreIA5Match
+  SUBSTR caseIgnoreIA5SubstringsMatch
+  SYNTAX 1.3.6.1.4.1.1466.115.121.1.26 )
+-
 objectclasses: ( 1.3.6.1.4.1.60062.1.1
   NAME 'postfixDomain' SUP top STRUCTURAL
   MUST ( cn )
@@ -60,7 +66,7 @@ objectclasses: ( 1.3.6.1.4.1.60062.1.2
 -
 objectclasses: ( 1.3.6.1.4.1.60062.1.3
   NAME 'postfixMailBox' SUP person STRUCTURAL
-  MAY ( uid $ cn $ status $ postfixMailAddress $ mailQuota $ userPassword $ givenName $ sn $ displayName $ postfixPasswordChanged )
+  MAY ( uid $ cn $ status $ postfixMailAddress $ mailQuota $ userPassword $ givenName $ sn $ displayName $ postfixPasswordChanged $ postfixSenderAddress )
   X-ORIGIN 'A postfix Mailbox' )
 -
 objectclasses: ( 1.3.6.1.4.1.60062.1.4

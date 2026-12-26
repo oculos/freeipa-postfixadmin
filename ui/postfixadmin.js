@@ -179,6 +179,8 @@ define(
                   { name: 'givenname'},
                   { name: 'sn'},
                   { name: 'mailquota'},
+                  { $type: 'multivalued', name: 'postfixsenderaddress', label: "Allowed sender addresses",
+                    tooltip: "Extra addresses this mailbox may send as with its own login (name@example.org, or @example.org for a whole domain). Its own address and aliases pointing to it are always allowed." },
                    //  { $type: 'password', name: 'userpassword', readonly: true},
                   { $type: 'checkbox',name : 'status' }
                ]
@@ -273,6 +275,8 @@ define(
 			                    //{ name: 'cn', readonly: true },
 		              
 			                   { name: 'mailquota', label: "Quota"},
+			                   { $type: 'multivalued', name: 'postfixsenderaddress', label: "Allowed sender addresses",
+			                     tooltip: "Extra addresses this mailbox may send as with its own login (name@example.org, or @example.org for a whole domain). Its own address and aliases pointing to it are always allowed." },
 			                    //  { $type: 'password', name: 'userpassword', readonly: true},
 			                   { $type: 'checkbox',name : 'status' }
 					             ],

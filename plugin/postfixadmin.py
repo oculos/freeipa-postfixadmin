@@ -1,3 +1,4 @@
+import re
 from ipalib import _, Bool, Str, errors, Int, Flag, ngettext
 from ipalib import output, api, Command
 from ipalib.output import Output, Entry, ListOfEntries
@@ -18,6 +19,18 @@ Configure mailboxes and mail routing.
 """)
 
 register = Registry()
+
+_SENDER_RE = re.compile(r'^([A-Za-z0-9.!#$%&\'*+/=?^_`{|}~-]+)?@([A-Za-z0-9-]+\.)+[A-Za-z0-9-]{2,}$')
+
+def _validate_sender_address(ugettext, value):
+    """Allowed sender: a full address (name@example.org) or a whole domain (@example.org)."""
+    if not _SENDER_RE.match(value):
+        return _('must be an e-mail address (name@example.org) or a domain (@example.org)')
+    return None
+
+SENDER_ADDRESS_DOC = _('Extra sender addresses this mailbox may use when sending with its own login '
+                       '(full address, or @domain for any address in a domain). Its own address and '
+                       'aliases pointing to it are always allowed.')
 
 
 @register()
@@ -140,7 +153,7 @@ class mailbox(LDAPObject):
     object_class = ['postfixMailbox']
     object_name = _('Mailboxes configuration')
     default_attributes = [
-        'uid','cn','postfixMailAddress','status'
+        'uid','cn','postfixMailAddress','status','postfixSenderAddress'
     ]
     password_attributes = [('userPassword','userpassword')]
 #    container_dn = container_dn
@@ -156,7 +169,8 @@ class mailbox(LDAPObject):
                
                'ipapermright': {'read', 'search', 'compare'},
                'ipapermdefaultattr': {
-                   'cn', 'objectclass','postfixMailAddress','mailquota','status','uid'
+                   'cn', 'objectclass','postfixMailAddress','mailquota','status','uid',
+                   'postfixSenderAddress'
                    
                },
                 'default_privileges': {'Postfixadmin Readers'}
@@ -187,6 +201,12 @@ class mailbox(LDAPObject):
         Password('userpassword',
             cli_name='password',
             label=_('Password'),
+            ),
+        Str('postfixsenderaddress*', _validate_sender_address,
+            cli_name='sender_address',
+            label=_('Allowed sender addresses'),
+            doc=SENDER_ADDRESS_DOC,
+            normalizer=lambda value: value.strip().lower(),
             ),
         Bool('status',
             cli_name='active',
@@ -425,11 +445,17 @@ user.takes_params += (
         cli_name='createmailbox',
         label=_('Create mailbox'),
         flags=['virtual_attribute'],
-        required=False)
+        required=False),
+    Str('postfixsenderaddress*', _validate_sender_address,
+        cli_name='sender_address',
+        label=_('Allowed sender addresses'),
+        doc=SENDER_ADDRESS_DOC,
+        normalizer=lambda value: value.strip().lower(),
+        ),
         )
 	
 
-user.default_attributes.extend(['postfixmailaddress','mailquota','status'])
+user.default_attributes.extend(['postfixmailaddress','mailquota','status','postfixsenderaddress'])
 
 def useradd_pre_callback(self, ldap, dn, entry_attrs, attrs_list, *keys, **options):
     #add_missing_object_class(ldap, 'postfixMailBox', dn, entry_attrs, update=False)
@@ -456,7 +482,7 @@ user.managed_permissions.update({
         'ipapermbindruletype': 'all',
         'ipapermright': {'read', 'search', 'compare'},
         'ipapermdefaultattr': {
-            'postfixMailAddress', 'status', 'mailquota'
+            'postfixMailAddress', 'status', 'mailquota', 'postfixSenderAddress'
         }
     }
     })

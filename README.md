@@ -31,6 +31,51 @@ Ipa users can have only one mailbox (`postfixMailAddress`) attribute. When addin
 
 Reading permissions is given to `cn=sysaccounts,cn=etc,$SUFFIX`. Change that on the update file if you don't want that.
 
+### Restricting sender addresses (who may send as what)
+
+Mailboxes (virtual mailboxes and IPA users with a mailbox) have an optional, multi-valued
+attribute `postfixSenderAddress` ("Allowed sender addresses" in the web UI, `--sender-address`
+on the CLI). Together with the aliases, it tells Postfix which login may use which sender address:
+
+| Sender address | Logins allowed to use it |
+|---|---|
+| the mailbox's own address | that mailbox |
+| an alias | the mailboxes the alias points to (an alias pointing to two mailboxes allows both) |
+| a catch-all alias `@example.org` | its mailboxes, for any address in that domain |
+| an address listed in `postfixSenderAddress` (or `@example.org`) | that mailbox |
+
+Aliases that point to *another alias* are not followed; add the address to the mailbox's
+`postfixSenderAddress` instead.
+
+```
+ipa mailbox-mod example.org alice --addattr=postfixsenderaddress=sales@example.org
+ipa user-mod bob --sender-address=bob@other.example --sender-address=@team.example
+```
+
+Postfix map `/etc/postfix/ldap/ldap-senders.cf`:
+
+```
+server_host = ipa1.example.org ipa2.example.org
+start_tls = yes
+tls_ca_cert_file = /etc/ipa/ca.crt
+version = 3
+search_base = dc=example,dc=org
+bind_dn = uid=system,cn=sysaccounts,cn=etc,dc=example,dc=org
+bind_pw = ...
+query_filter = (|(&(objectClass=postfixAlias)(postfixMailAlias=%s)(status=TRUE))(&(objectClass=postfixMailBox)(status=TRUE)(|(postfixMailAddress=%s)(postfixSenderAddress=%s))))
+result_attribute = postfixMailAddress
+```
+
+`main.cf` (`reject_authenticated_sender_login_mismatch` only affects authenticated clients;
+mail from `mynetworks` or from other servers is not touched):
+
+```
+smtpd_sender_login_maps = ldap:/etc/postfix/ldap/ldap-senders.cf
+smtpd_sender_restrictions = reject_authenticated_sender_login_mismatch, permit_mynetworks, permit_sasl_authenticated, ...
+```
+
+Test a lookup with `postmap -q sales@example.org ldap:/etc/postfix/ldap/ldap-senders.cf`.
+
 ### To-Do
 
 - Hiding "Create mailbox" and "Delete mailbox" on the users' Actions menu, when the user already has or doesn't have a mailbox.
